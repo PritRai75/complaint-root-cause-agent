@@ -72,7 +72,7 @@ def test_matching_rounds_and_reads_percentages():
     assert not found("14.6", vals) and not found("188", vals) and not found("13", vals)
 
 
-@pytest.mark.parametrize("path", [FINDINGS, "tableau/README.md"])
+@pytest.mark.parametrize("path", [FINDINGS, "tableau/README.md", "alteryx/README.md"])
 def test_every_number_in_findings_comes_from_a_result_file(path):
     with open(path, encoding="utf-8") as f:
         text = f.read()

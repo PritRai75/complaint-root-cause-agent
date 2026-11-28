@@ -41,7 +41,7 @@ Per-code precision and recall of the tagger on the 200 test narratives, re-score
 
 What fails, in short: the tagger rarely recognises a complaint that blames only a third party (1 of 10), so those are counted as company causes; it under-counts servicing errors (10.0% tagged against 16.4% labelled on the test set); the agent built a report where it should have asked a question (task A02); and a finding can state a number against the wrong period. The full list is under Limitations.
 
-## Fraud complaint trends (BigQuery, Looker Studio and Tableau)
+## Fraud complaint trends (BigQuery, Looker Studio, Tableau and Alteryx)
 
 A separate investigation of the same data in BigQuery SQL, in [analytics/](analytics/). Fraud complaints (unauthorized transactions and accounts opened without consent) are defined by a mapping of issue categories written before any query, and every query result is recomputed independently in pandas.
 
@@ -53,6 +53,8 @@ A separate investigation of the same data in BigQuery SQL, in [analytics/](analy
 Findings with intervals and caveats: [analytics/findings.md](analytics/findings.md). Dashboard: [live, view only](https://datastudio.google.com/reporting/c32d379f-a561-48ed-9675-499d8d86a38d), built as described in [analytics/dashboard.md](analytics/dashboard.md).
 
 The same investigation is also a [Tableau Public dashboard](https://public.tableau.com/app/profile/prit.raithatha/viz/fraud-complaints/Dashboard1) and [story](https://public.tableau.com/app/profile/prit.raithatha/viz/fraud-complaints/Story1), computed in Tableau from the row-level complaints and checked figure by figure against the BigQuery results: [tableau/README.md](tableau/README.md).
+
+The fraud flag, monthly counts, company rates and spike rule are also rebuilt as an Alteryx Designer workflow, and a test in CI checks its outputs against the BigQuery results row for row: [alteryx/README.md](alteryx/README.md).
 
 A deep-dive memo frames the tagger and this investigation as a routing problem: fraud or scam claims in narratives filed under non-fraud issues, sized at about 1,085 a month, with pilot success metrics: [docs/deep-dive.md](docs/deep-dive.md).
 

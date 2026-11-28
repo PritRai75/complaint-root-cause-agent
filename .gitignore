@@ -26,3 +26,6 @@ data/planted/
 # Deploy builds: the agent zip (python -m deploy.package build) and SAM's output
 build/
 .aws-sam/
+
+# Alteryx Designer writes a backup copy on every save
+alteryx/*.bak
