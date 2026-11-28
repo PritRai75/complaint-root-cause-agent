@@ -12,6 +12,8 @@ The comparison tests skip until the outputs are committed; the tests of the
 comparison itself run on the result files and always run.
 """
 import os
+import re
+import subprocess
 import xml.etree.ElementTree as ET
 
 import pandas as pd
@@ -162,23 +164,64 @@ def test_alteryx_spikes_flag_the_same_seven():
         ["CAPITAL ONE FINANCIAL CORPORATION", "2026-05-01"]]
 
 
+def file_paths(xml_text):
+    """The paths Designer reads and writes: the text of every non-empty <File>
+    element (Input Data and Output Data). Some tools keep an empty <File />,
+    which is not a path. A path may carry options after '|||'."""
+    root = ET.fromstring(xml_text.encode("utf-8"))
+    paths = [(el.text or "").split("|||")[0].strip() for el in root.iter("File")]
+    return [p for p in paths if p]
+
+
+def is_absolute(path):
+    p = path.replace("/", "\\")
+    return bool(re.match(r"^[A-Za-z]:\\", p)) or p.startswith("\\\\")
+
+
+def test_file_paths_are_read_from_file_elements_only():
+    xml = ("<AlteryxDocument><Nodes><Node><Configuration>"
+           "<File FileFormat=\"0\">..\\build\\analytics\\complaints.csv</File>"
+           "</Configuration><MetaInfo><RecordInfo>"
+           "<Field name=\"product\" source=\"File: C:\\Users\\x\\complaints.csv\"/>"
+           "</RecordInfo></MetaInfo></Node><Node><Configuration>"
+           "<File>C:\\Users\\x\\out.csv|||opts</File></Configuration></Node>"
+           "<Node><Configuration><File /><File FileFormat=\"0\"></File></Configuration></Node></Nodes>"
+           "</AlteryxDocument>")
+    paths = file_paths(xml)
+    assert paths == ["..\\build\\analytics\\complaints.csv", "C:\\Users\\x\\out.csv"]
+    assert [is_absolute(p) for p in paths] == [False, True]
+    assert is_absolute("\\\\server\\share\\a.csv") and not is_absolute("output\\a.csv")
+
+
 def test_workflow_uses_relative_paths_and_writes_the_three_outputs():
+    """Every path Designer reads or writes is relative, so a fresh clone runs as is.
+    Field metadata (source="File: ...") records where a field came from and is
+    rewritten by Designer on every save; it isn't a path Designer opens."""
     if not os.path.exists(WORKFLOW):
         pytest.skip(f"{WORKFLOW} not committed yet")
     with open(WORKFLOW, encoding="utf-8-sig") as f:
-        text = f.read()
-    ET.fromstring(text.encode("utf-8"))  # well-formed XML
-    low = text.lower().replace("/", "\\")
-    assert "c:\\" not in low and "\\users\\" not in low, "absolute paths in the workflow"
-    for out_name, _, _ in OUTPUTS.values():
-        assert out_name in text, f"the workflow doesn't write {out_name}"
-    assert "complaints.csv" in text and "fraud_mapping.csv" in text
+        paths = file_paths(f.read())
+    absolute = [p for p in paths if is_absolute(p)]
+    assert absolute == [], f"absolute paths in the workflow: {absolute}"
+    names = sorted(p.replace("/", "\\").rsplit("\\", 1)[-1].lower() for p in paths)
+    assert names == sorted(["complaints.csv", "fraud_mapping.csv"]
+                           + [o for o, _, _ in OUTPUTS.values()])
+
+
+def committed_files(top):
+    """Files git tracks under top; outside a git checkout, every file on disk."""
+    try:
+        out = subprocess.run(["git", "ls-files", "--", top], capture_output=True,
+                             text=True, check=True).stdout
+        return [line.rsplit("/", 1)[-1] for line in out.splitlines() if line]
+    except (OSError, subprocess.CalledProcessError):
+        return [f for _, _, files in os.walk(top) for f in files]
 
 
 def test_no_designer_temp_or_backup_files_committed():
     if not os.path.isdir(ALTERYX_DIR):
         pytest.skip(f"{ALTERYX_DIR}/ not committed yet")
-    stray = [f for _, _, files in os.walk(ALTERYX_DIR) for f in files
+    stray = [f for f in committed_files(ALTERYX_DIR)
              if f.lower().endswith((".bak", ".lnk", ".tmp", ".yxzp"))]
     assert stray == []
 
